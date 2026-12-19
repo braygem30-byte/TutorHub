@@ -1,0 +1,213 @@
+
+import React from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  Pressable,
+  Alert,
+} from 'react-native';
+
+import { useBookings } from '../context/BookingContext';
+
+export default function BookingsScreen() {
+  const { bookings, cancelBooking } = useBookings();
+
+  const handleCancel = (id: string, subject: string) => {
+    Alert.alert(
+      'Cancel Booking',
+      `Are you sure you want to cancel your ${subject} session?`,
+      [
+        {
+          text: 'Keep Booking',
+          style: 'cancel',
+        },
+        {
+          text: 'Yes, Cancel',
+          style: 'destructive',
+          onPress: () => {
+            cancelBooking(id);
+            Alert.alert('Booking Cancelled', 'Your booking has been cancelled.');
+          },
+        },
+      ]
+    );
+  };
+
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>My Bookings</Text>
+
+      <Text style={styles.subtitle}>
+        Manage your tutoring sessions.
+      </Text>
+
+      <Text style={styles.count}>
+        {bookings.length} Booking(s)
+      </Text>
+
+      <FlatList
+        data={bookings}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.list}
+        renderItem={({ item }) => (
+          <View style={styles.card}>
+            <View style={styles.cardHeader}>
+              <Text style={styles.subject}>
+                {item.subject}
+              </Text>
+
+              <View style={styles.statusBadge}>
+                <Text style={styles.statusText}>
+                  {item.status}
+                </Text>
+              </View>
+            </View>
+
+            <Text style={styles.detail}>
+              Student: {item.studentName}
+            </Text>
+
+            <Text style={styles.detail}>
+              Tutor: {item.tutor}
+            </Text>
+
+            <Text style={styles.detail}>
+              Date: {item.date}
+            </Text>
+
+            <Text style={styles.detail}>
+              Time: {item.time}
+            </Text>
+
+            <Text style={styles.detail}>
+              Room: {item.room}
+            </Text>
+
+            {item.notes ? (
+              <Text style={styles.detail}>
+                Notes: {item.notes}
+              </Text>
+            ) : null}
+
+            <Pressable
+              style={styles.cancelButton}
+              onPress={() => handleCancel(item.id, item.subject)}
+            >
+              <Text style={styles.cancelButtonText}>
+                Cancel Booking
+              </Text>
+            </Pressable>
+          </View>
+        )}
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyTitle}>
+              No Bookings Yet
+            </Text>
+
+            <Text style={styles.emptyText}>
+              Your tutoring bookings will appear here
+              after you submit a booking request.
+            </Text>
+          </View>
+        }
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F5F7FB',
+    paddingTop: 55,
+    paddingHorizontal: 20,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: 'bold',
+    color: '#202B45',
+  },
+  subtitle: {
+    fontSize: 14,
+    color: '#777777',
+    marginTop: 6,
+    marginBottom: 15,
+  },
+  count: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#2457C5',
+    marginBottom: 15,
+  },
+  list: {
+    paddingBottom: 25,
+    flexGrow: 1,
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 18,
+    marginBottom: 15,
+    borderWidth: 1,
+    borderColor: '#E2E6EF',
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 15,
+  },
+  subject: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#2457C5',
+    flex: 1,
+  },
+  statusBadge: {
+    backgroundColor: '#FEF3C7',
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 20,
+  },
+  statusText: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: '#92400E',
+  },
+  detail: {
+    fontSize: 14,
+    color: '#64748B',
+    marginBottom: 8,
+  },
+  cancelButton: {
+    backgroundColor: '#FEE2E2',
+    padding: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  cancelButtonText: {
+    color: '#DC2626',
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    marginTop: 70,
+    paddingHorizontal: 20,
+  },
+  emptyTitle: {
+    fontSize: 19,
+    fontWeight: 'bold',
+    color: '#202B45',
+    marginBottom: 8,
+  },
+  emptyText: {
+    textAlign: 'center',
+    color: '#888888',
+    lineHeight: 21,
+  },
+});

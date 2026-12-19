@@ -1,0 +1,365 @@
+
+import React, { useEffect, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  ScrollView,
+  Alert,
+  TextInput,
+} from 'react-native';
+
+import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const PROFILE_KEY = '@tutorhub_profile';
+
+export default function ProfileScreen() {
+  const [studentName, setStudentName] = useState('Braygem Ilagan');
+  const [studentId, setStudentId] = useState('');
+  const [campus] = useState('USTP Villanueva Campus');
+  const [isEditing, setIsEditing] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  useEffect(() => {
+    const loadProfile = async () => {
+      try {
+        const savedProfile = await AsyncStorage.getItem(PROFILE_KEY);
+
+        if (savedProfile) {
+          const profile = JSON.parse(savedProfile);
+          setStudentName(profile.studentName || 'Braygem Ilagan');
+          setStudentId(profile.studentId || '');
+        }
+      } catch (error) {
+        console.error('Error loading profile:', error);
+      } finally {
+        setIsLoaded(true);
+      }
+    };
+
+    loadProfile();
+  }, []);
+
+  const handleSaveProfile = async () => {
+    if (!studentName.trim() || !studentId.trim()) {
+      Alert.alert(
+        'Incomplete Information',
+        'Please enter your name and student ID.'
+      );
+      return;
+    }
+
+    try {
+      const profile = {
+        studentName: studentName.trim(),
+        studentId: studentId.trim(),
+      };
+
+      await AsyncStorage.setItem(
+        PROFILE_KEY,
+        JSON.stringify(profile)
+      );
+
+      setStudentName(profile.studentName);
+      setStudentId(profile.studentId);
+      setIsEditing(false);
+
+      Alert.alert('Success', 'Your profile has been updated.');
+    } catch (error) {
+      Alert.alert('Error', 'Unable to save your profile.');
+      console.error('Error saving profile:', error);
+    }
+  };
+
+  const handleLogout = () => {
+    Alert.alert(
+      'Logout',
+      'Account authentication is not yet available.'
+    );
+  };
+
+  if (!isLoaded) {
+    return (
+      <View style={styles.loadingContainer}>
+        <Text style={styles.value}>Loading profile...</Text>
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView style={styles.container}>
+      <View style={styles.header}>
+        <Text style={styles.title}>My Profile</Text>
+        <Text style={styles.subtitle}>
+          Manage your student information.
+        </Text>
+      </View>
+
+      <View style={styles.profileCard}>
+        <View style={styles.avatar}>
+          <Ionicons name="person" size={45} color="#2457C5" />
+        </View>
+
+        <Text style={styles.name}>{studentName}</Text>
+        <Text style={styles.role}>Student Account</Text>
+
+        <Text style={styles.campus}>{campus}</Text>
+      </View>
+
+      <View style={styles.infoCard}>
+        <Text style={styles.sectionTitle}>
+          Personal Information
+        </Text>
+
+        {isEditing ? (
+          <>
+            <Text style={styles.label}>Full Name</Text>
+            <TextInput
+              style={styles.input}
+              value={studentName}
+              onChangeText={setStudentName}
+              placeholder="Enter your full name"
+            />
+
+            <Text style={styles.label}>Student ID</Text>
+            <TextInput
+              style={styles.input}
+              value={studentId}
+              onChangeText={setStudentId}
+              placeholder="Enter your student ID"
+            />
+          </>
+        ) : (
+          <>
+            <View style={styles.infoRow}>
+              <Ionicons name="person-outline" size={20} color="#2457C5" />
+              <View style={styles.infoText}>
+                <Text style={styles.label}>Full Name</Text>
+                <Text style={styles.value}>{studentName}</Text>
+              </View>
+            </View>
+
+            <View style={styles.infoRow}>
+              <Ionicons name="id-card-outline" size={20} color="#2457C5" />
+              <View style={styles.infoText}>
+                <Text style={styles.label}>Student ID</Text>
+                <Text style={styles.value}>
+                  {studentId || 'Not provided'}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.infoRow}>
+              <Ionicons name="school-outline" size={20} color="#2457C5" />
+              <View style={styles.infoText}>
+                <Text style={styles.label}>Campus</Text>
+                <Text style={styles.value}>{campus}</Text>
+              </View>
+            </View>
+
+            <View style={styles.infoRow}>
+              <Ionicons name="person-circle-outline" size={20} color="#2457C5" />
+              <View style={styles.infoText}>
+                <Text style={styles.label}>Account Type</Text>
+                <Text style={styles.value}>Student</Text>
+              </View>
+            </View>
+          </>
+        )}
+      </View>
+
+      {isEditing ? (
+        <>
+          <Pressable
+            style={styles.editButton}
+            onPress={handleSaveProfile}
+          >
+            <Ionicons name="save-outline" size={20} color="#FFFFFF" />
+            <Text style={styles.editButtonText}>Save Profile</Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.cancelEditButton}
+            onPress={() => setIsEditing(false)}
+          >
+            <Text style={styles.cancelEditText}>Cancel Editing</Text>
+          </Pressable>
+        </>
+      ) : (
+        <Pressable
+          style={styles.editButton}
+          onPress={() => setIsEditing(true)}
+        >
+          <Ionicons name="create-outline" size={20} color="#FFFFFF" />
+          <Text style={styles.editButtonText}>Edit Profile</Text>
+        </Pressable>
+      )}
+
+      <Pressable
+        style={styles.logoutButton}
+        onPress={handleLogout}
+      >
+        <Ionicons name="log-out-outline" size={20} color="#DC2626" />
+        <Text style={styles.logoutText}>Logout</Text>
+      </Pressable>
+
+      <Text style={styles.version}>TutorHub Version 1.0.0</Text>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F5F7FB',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F5F7FB',
+  },
+  header: {
+    paddingTop: 55,
+    paddingHorizontal: 20,
+    marginBottom: 20,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: 'bold',
+    color: '#202B45',
+  },
+  subtitle: {
+    fontSize: 14,
+    color: '#777777',
+    marginTop: 6,
+  },
+  profileCard: {
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 20,
+    padding: 25,
+    borderRadius: 16,
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  avatar: {
+    width: 85,
+    height: 85,
+    borderRadius: 45,
+    backgroundColor: '#E8EEFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  name: {
+    fontSize: 21,
+    fontWeight: 'bold',
+    color: '#202B45',
+  },
+  role: {
+    fontSize: 14,
+    color: '#2457C5',
+    marginTop: 5,
+    fontWeight: '600',
+  },
+  campus: {
+    fontSize: 13,
+    color: '#777777',
+    marginTop: 5,
+  },
+  infoCard: {
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 20,
+    padding: 20,
+    borderRadius: 16,
+    marginBottom: 20,
+  },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: 'bold',
+    color: '#202B45',
+    marginBottom: 15,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  infoText: {
+    marginLeft: 15,
+  },
+  label: {
+    fontSize: 12,
+    color: '#888888',
+    marginBottom: 5,
+  },
+  value: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#202B45',
+    marginTop: 4,
+  },
+  input: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#DCE2EF',
+    borderRadius: 10,
+    padding: 13,
+    fontSize: 14,
+    marginBottom: 18,
+    color: '#202B45',
+  },
+  editButton: {
+    backgroundColor: '#2457C5',
+    marginHorizontal: 20,
+    padding: 15,
+    borderRadius: 12,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  editButtonText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: 'bold',
+    marginLeft: 8,
+  },
+  cancelEditButton: {
+    marginHorizontal: 20,
+    marginTop: 10,
+    padding: 12,
+    alignItems: 'center',
+  },
+  cancelEditText: {
+    color: '#64748B',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  logoutButton: {
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 20,
+    marginTop: 12,
+    padding: 15,
+    borderRadius: 12,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  logoutText: {
+    color: '#DC2626',
+    fontSize: 15,
+    fontWeight: 'bold',
+    marginLeft: 8,
+  },
+  version: {
+    textAlign: 'center',
+    color: '#999999',
+    fontSize: 12,
+    marginTop: 20,
+    marginBottom: 30,
+  },
+});

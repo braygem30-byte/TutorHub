@@ -39,3 +39,12 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+# Environment and secret files
+.env
+.env.*
+!.env.example
+
+# Credentials and private keys
+*.keystore
+*.p12
+*.mobileprovision
