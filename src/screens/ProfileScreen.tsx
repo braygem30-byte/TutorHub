@@ -13,10 +13,17 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { useAuth } from '../context/AuthContext';
+import { signOut } from '../api/authApi';
+
 const PROFILE_KEY = '@tutorhub_profile';
 
 export default function ProfileScreen() {
-  const [studentName, setStudentName] = useState('Braygem Ilagan');
+  const { user } = useAuth();
+
+  const [studentName, setStudentName] = useState(
+    user?.user_metadata?.full_name || 'Braygem Ilagan'
+  );
   const [studentId, setStudentId] = useState('');
   const [campus] = useState('USTP Villanueva Campus');
   const [isEditing, setIsEditing] = useState(false);
@@ -29,7 +36,11 @@ export default function ProfileScreen() {
 
         if (savedProfile) {
           const profile = JSON.parse(savedProfile);
-          setStudentName(profile.studentName || 'Braygem Ilagan');
+          setStudentName(
+            profile.studentName ||
+            user?.user_metadata?.full_name ||
+            'Braygem Ilagan'
+          );
           setStudentId(profile.studentId || '');
         }
       } catch (error) {
@@ -40,7 +51,7 @@ export default function ProfileScreen() {
     };
 
     loadProfile();
-  }, []);
+  }, [user]);
 
   const handleSaveProfile = async () => {
     if (!studentName.trim() || !studentId.trim()) {
@@ -76,7 +87,29 @@ export default function ProfileScreen() {
   const handleLogout = () => {
     Alert.alert(
       'Logout',
-      'Account authentication is not yet available.'
+      'Are you sure you want to log out?',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Logout',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await signOut();
+            } catch (error) {
+              Alert.alert(
+                'Logout Failed',
+                error instanceof Error
+                  ? error.message
+                  : 'Unable to log out.'
+              );
+            }
+          },
+        },
+      ]
     );
   };
 
@@ -104,7 +137,6 @@ export default function ProfileScreen() {
 
         <Text style={styles.name}>{studentName}</Text>
         <Text style={styles.role}>Student Account</Text>
-
         <Text style={styles.campus}>{campus}</Text>
       </View>
 
@@ -138,6 +170,16 @@ export default function ProfileScreen() {
               <View style={styles.infoText}>
                 <Text style={styles.label}>Full Name</Text>
                 <Text style={styles.value}>{studentName}</Text>
+              </View>
+            </View>
+
+            <View style={styles.infoRow}>
+              <Ionicons name="mail-outline" size={20} color="#2457C5" />
+              <View style={styles.infoText}>
+                <Text style={styles.label}>Email Address</Text>
+                <Text style={styles.value}>
+                  {user?.email || 'No email available'}
+                </Text>
               </View>
             </View>
 
@@ -289,6 +331,7 @@ const styles = StyleSheet.create({
   },
   infoText: {
     marginLeft: 15,
+    flex: 1,
   },
   label: {
     fontSize: 12,

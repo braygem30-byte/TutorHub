@@ -1,6 +1,7 @@
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   FlatList,
   Pressable,
@@ -15,8 +16,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useNavigation } from '@react-navigation/native';
 
 import { Session } from '../types/tutoring';
-import { sessions } from '../data/sessions';
 import SessionCard from '../components/SessionCard';
+import { useFilterStore } from '../store/filterStore';
+import { useSessions } from '../hooks/useSessions';
 
 const categories = [
   'All',
@@ -29,9 +31,26 @@ const categories = [
 export default function HomeScreen() {
   const navigation = useNavigation<any>();
 
-  const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All');
+  // Zustand filter states
+  const search = useFilterStore((state) => state.search);
+  const selectedCategory = useFilterStore(
+    (state) => state.selectedCategory
+  );
+  const setSearch = useFilterStore((state) => state.setSearch);
+  const setSelectedCategory = useFilterStore(
+    (state) => state.setSelectedCategory
+  );
 
+  // TanStack Query
+  const {
+    data: sessions = [],
+    isLoading,
+    isError,
+    refetch,
+    isRefetching,
+  } = useSessions();
+
+  // Filter sessions
   const filteredSessions = useMemo(() => {
     return sessions.filter((session) => {
       const matchesSearch =
@@ -44,8 +63,9 @@ export default function HomeScreen() {
 
       return matchesSearch && matchesCategory;
     });
-  }, [search, selectedCategory]);
+  }, [sessions, search, selectedCategory]);
 
+  // Open session details
   const handleSessionPress = (session: Session) => {
     Alert.alert(
       session.subject,
@@ -148,10 +168,35 @@ export default function HomeScreen() {
           </View>
         }
         ListEmptyComponent={
-          <Text style={styles.emptyText}>
-            No tutoring sessions found. Try another search.
-          </Text>
+          <View style={styles.emptyContainer}>
+            {isLoading ? (
+              <>
+                <ActivityIndicator size="large" color="#2457C5" />
+                <Text style={styles.emptyText}>
+                  Loading tutoring sessions...
+                </Text>
+              </>
+            ) : isError ? (
+              <>
+                <Text style={styles.emptyText}>
+                  Unable to load tutoring sessions.
+                </Text>
+                <Pressable
+                  style={styles.retryButton}
+                  onPress={() => refetch()}
+                >
+                  <Text style={styles.retryButtonText}>Try Again</Text>
+                </Pressable>
+              </>
+            ) : (
+              <Text style={styles.emptyText}>
+                No tutoring sessions found. Try another search.
+              </Text>
+            )}
+          </View>
         }
+        refreshing={isRefetching}
+        onRefresh={refetch}
       />
     </SafeAreaView>
   );
@@ -165,6 +210,7 @@ const styles = StyleSheet.create({
   listContent: {
     padding: 20,
     paddingBottom: 35,
+    flexGrow: 1,
   },
   header: {
     flexDirection: 'row',
@@ -251,10 +297,26 @@ const styles = StyleSheet.create({
     color: '#777',
     fontSize: 12,
   },
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 30,
+  },
   emptyText: {
     textAlign: 'center',
     color: '#888',
-    marginTop: 30,
+    marginTop: 15,
     fontSize: 14,
+  },
+  retryButton: {
+    backgroundColor: '#2457C5',
+    paddingVertical: 10,
+    paddingHorizontal: 24,
+    borderRadius: 10,
+    marginTop: 15,
+  },
+  retryButtonText: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
   },
 });
