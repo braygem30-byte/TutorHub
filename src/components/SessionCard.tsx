@@ -8,7 +8,7 @@ type Props = {
   onPress: (session: Session) => void;
 };
 
-export default function SessionCard({ session, onPress }: Props) {
+function SessionCard({ session, onPress }: Props) {
   return (
     <View style={styles.card}>
       <Text style={styles.category}>{session.category}</Text>
@@ -30,6 +30,8 @@ export default function SessionCard({ session, onPress }: Props) {
     </View>
   );
 }
+
+export default React.memo(SessionCard);
 
 const styles = StyleSheet.create({
   card: {

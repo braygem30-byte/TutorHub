@@ -1,3 +1,4 @@
+
 {
   "expo": {
     "name": "TutorHub",
@@ -17,13 +18,20 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.geym.TutorHub"
+      "package": "com.geym.tutorhub"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      "expo-notifications",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "TutorHub uses your location to verify campus check-ins."
+        }
+      ]
     ],
     "extra": {
       "eas": {

@@ -7,12 +7,28 @@ import {
   FlatList,
   Pressable,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 
-import { useBookings } from '../context/BookingContext';
+import {
+  useBookingsQuery,
+  useCancelBooking,
+} from '../hooks/useBookings';
+
+import { getReminderId, removeReminderId } from '../api/reminderStorage';
+import { cancelTutoringReminder } from '../api/notificationsApi';
 
 export default function BookingsScreen() {
-  const { bookings, cancelBooking } = useBookings();
+  const {
+    data: bookings = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isRefetching,
+  } = useBookingsQuery();
+
+  const cancelMutation = useCancelBooking();
 
   const handleCancel = (id: string, subject: string) => {
     Alert.alert(
@@ -26,14 +42,63 @@ export default function BookingsScreen() {
         {
           text: 'Yes, Cancel',
           style: 'destructive',
-          onPress: () => {
-            cancelBooking(id);
-            Alert.alert('Booking Cancelled', 'Your booking has been cancelled.');
+          onPress: async () => {
+            try {
+              const notificationId = await getReminderId(id);
+
+              if (notificationId) {
+                await cancelTutoringReminder(notificationId);
+                await removeReminderId(id);
+              }
+
+              await cancelMutation.mutateAsync(id);
+
+              Alert.alert(
+                'Booking Cancelled',
+                'Your booking and its scheduled reminder have been cancelled.'
+              );
+            } catch (err) {
+              Alert.alert(
+                'Error',
+                err instanceof Error
+                  ? err.message
+                  : 'Unable to cancel booking.'
+              );
+            }
           },
         },
       ]
     );
   };
+
+  if (isLoading) {
+    return (
+      <View style={styles.centerContainer}>
+        <ActivityIndicator size="large" color="#2457C5" />
+        <Text style={styles.loadingText}>Loading bookings...</Text>
+      </View>
+    );
+  }
+
+  if (isError) {
+    return (
+      <View style={styles.centerContainer}>
+        <Text style={styles.emptyTitle}>
+          Unable to Load Bookings
+        </Text>
+
+        <Text style={styles.emptyText}>
+          {error instanceof Error
+            ? error.message
+            : 'Something went wrong.'}
+        </Text>
+
+        <Pressable style={styles.retryButton} onPress={() => refetch()}>
+          <Text style={styles.retryText}>Try Again</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -51,6 +116,8 @@ export default function BookingsScreen() {
         data={bookings}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
+        refreshing={isRefetching}
+        onRefresh={refetch}
         renderItem={({ item }) => (
           <View style={styles.card}>
             <View style={styles.cardHeader}>
@@ -58,7 +125,15 @@ export default function BookingsScreen() {
                 {item.subject}
               </Text>
 
-              <View style={styles.statusBadge}>
+              <View
+                style={[
+                  styles.statusBadge,
+                  item.status === 'Cancelled' &&
+                    styles.cancelledBadge,
+                  item.status === 'Confirmed' &&
+                    styles.confirmedBadge,
+                ]}
+              >
                 <Text style={styles.statusText}>
                   {item.status}
                 </Text>
@@ -91,14 +166,17 @@ export default function BookingsScreen() {
               </Text>
             ) : null}
 
-            <Pressable
-              style={styles.cancelButton}
-              onPress={() => handleCancel(item.id, item.subject)}
-            >
-              <Text style={styles.cancelButtonText}>
-                Cancel Booking
-              </Text>
-            </Pressable>
+            {item.status !== 'Cancelled' && (
+              <Pressable
+                style={styles.cancelButton}
+                onPress={() => handleCancel(item.id, item.subject)}
+                disabled={cancelMutation.isPending}
+              >
+                <Text style={styles.cancelButtonText}>
+                  Cancel Booking
+                </Text>
+              </Pressable>
+            )}
           </View>
         )}
         ListEmptyComponent={
@@ -124,6 +202,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#F5F7FB',
     paddingTop: 55,
     paddingHorizontal: 20,
+  },
+  centerContainer: {
+    flex: 1,
+    backgroundColor: '#F5F7FB',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 25,
+  },
+  loadingText: {
+    color: '#64748B',
+    marginTop: 12,
   },
   title: {
     fontSize: 26,
@@ -172,6 +261,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 20,
   },
+  cancelledBadge: {
+    backgroundColor: '#FEE2E2',
+  },
+  confirmedBadge: {
+    backgroundColor: '#DCFCE7',
+  },
   statusText: {
     fontSize: 11,
     fontWeight: 'bold',
@@ -192,6 +287,17 @@ const styles = StyleSheet.create({
   cancelButtonText: {
     color: '#DC2626',
     fontSize: 14,
+    fontWeight: 'bold',
+  },
+  retryButton: {
+    backgroundColor: '#2457C5',
+    paddingHorizontal: 25,
+    paddingVertical: 12,
+    borderRadius: 10,
+    marginTop: 15,
+  },
+  retryText: {
+    color: '#FFFFFF',
     fontWeight: 'bold',
   },
   emptyContainer: {

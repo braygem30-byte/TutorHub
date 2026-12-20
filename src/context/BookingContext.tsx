@@ -19,7 +19,7 @@ export type Booking = {
   time: string;
   room: string;
   notes: string;
-  status: 'Pending' | 'Confirmed';
+  status: 'Pending' | 'Confirmed' | 'Cancelled';
 };
 
 type BookingContextType = {
@@ -38,7 +38,6 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Load saved bookings when the app starts.
   useEffect(() => {
     const loadBookings = async () => {
       try {
@@ -57,7 +56,6 @@ export function BookingProvider({ children }: { children: ReactNode }) {
     loadBookings();
   }, []);
 
-  // Save bookings whenever the list changes.
   useEffect(() => {
     if (!isLoaded) return;
 
@@ -81,7 +79,11 @@ export function BookingProvider({ children }: { children: ReactNode }) {
 
   const cancelBooking = (id: string) => {
     setBookings((currentBookings) =>
-      currentBookings.filter((booking) => booking.id !== id)
+      currentBookings.map((booking) =>
+        booking.id === id
+          ? { ...booking, status: 'Cancelled' }
+          : booking
+      )
     );
   };
 

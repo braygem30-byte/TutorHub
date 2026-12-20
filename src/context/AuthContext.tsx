@@ -1,12 +1,15 @@
+
 import React, {
   createContext,
   useContext,
   useEffect,
   useState,
+  useRef,
   ReactNode,
 } from 'react';
 
 import { Session, User } from '@supabase/supabase-js';
+import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 
 type AuthContextType = {
@@ -18,33 +21,35 @@ type AuthContextType = {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  const previousUserId = useRef<string | null>(null);
 
   useEffect(() => {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, currentSession) => {
-      setSession(currentSession);
-      setUser(currentSession?.user ?? null);
-      setIsLoading(false);
-    });
+      const currentUserId = currentSession?.user.id ?? null;
 
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (error) {
-        console.error('Error loading session:', error.message);
+      // Clear cached data when the logged-in account changes.
+      if (previousUserId.current !== currentUserId) {
+        queryClient.clear();
+        previousUserId.current = currentUserId;
       }
 
-      setSession(data.session);
-      setUser(data.session?.user ?? null);
+      setSession(currentSession);
+      setUser(currentSession?.user ?? null);
       setIsLoading(false);
     });
 
     return () => {
       subscription.unsubscribe();
     };
-  }, []);
+  }, [queryClient]);
 
   return (
     <AuthContext.Provider value={{ user, session, isLoading }}>

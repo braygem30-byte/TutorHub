@@ -1,5 +1,5 @@
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useCallback } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -31,7 +31,6 @@ const categories = [
 export default function HomeScreen() {
   const navigation = useNavigation<any>();
 
-  // Zustand filter states
   const search = useFilterStore((state) => state.search);
   const selectedCategory = useFilterStore(
     (state) => state.selectedCategory
@@ -41,7 +40,6 @@ export default function HomeScreen() {
     (state) => state.setSelectedCategory
   );
 
-  // TanStack Query
   const {
     data: sessions = [],
     isLoading,
@@ -50,12 +48,14 @@ export default function HomeScreen() {
     isRefetching,
   } = useSessions();
 
-  // Filter sessions
+  // Optimize session filtering
   const filteredSessions = useMemo(() => {
     return sessions.filter((session) => {
+      const searchText = search.toLowerCase();
+
       const matchesSearch =
-        session.subject.toLowerCase().includes(search.toLowerCase()) ||
-        session.tutor.toLowerCase().includes(search.toLowerCase());
+        session.subject.toLowerCase().includes(searchText) ||
+        session.tutor.toLowerCase().includes(searchText);
 
       const matchesCategory =
         selectedCategory === 'All' ||
@@ -65,28 +65,41 @@ export default function HomeScreen() {
     });
   }, [sessions, search, selectedCategory]);
 
-  // Open session details
-  const handleSessionPress = (session: Session) => {
-    Alert.alert(
-      session.subject,
-      `Tutor: ${session.tutor}\nDate: ${session.schedule}\nTime: ${session.time}\nRoom: ${session.room}\n\n${session.description}`,
-      [
-        { text: 'Close', style: 'cancel' },
-        {
-          text: 'Book Session',
-          onPress: () => {
-            navigation.navigate('Book Session', {
-              subject: session.subject,
-              tutor: session.tutor,
-              date: session.schedule,
-              time: session.time,
-              room: session.room,
-            });
+  // Keep the session press handler stable
+  const handleSessionPress = useCallback(
+    (session: Session) => {
+      Alert.alert(
+        session.subject,
+        `Tutor: ${session.tutor}\nDate: ${session.schedule}\nTime: ${session.time}\nRoom: ${session.room}\n\n${session.description}`,
+        [
+          { text: 'Close', style: 'cancel' },
+          {
+            text: 'Book Session',
+            onPress: () => {
+              navigation.navigate('Book Session', {
+                subject: session.subject,
+                tutor: session.tutor,
+                date: session.schedule,
+                time: session.time,
+                room: session.room,
+              });
+            },
           },
-        },
-      ]
-    );
-  };
+        ]
+      );
+    },
+    [navigation]
+  );
+
+  const renderSession = useCallback(
+    ({ item }: { item: Session }) => (
+      <SessionCard
+        session={item}
+        onPress={handleSessionPress}
+      />
+    ),
+    [handleSessionPress]
+  );
 
   return (
     <SafeAreaView style={styles.container}>
@@ -95,12 +108,7 @@ export default function HomeScreen() {
       <FlatList
         data={filteredSessions}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <SessionCard
-            session={item}
-            onPress={handleSessionPress}
-          />
-        )}
+        renderItem={renderSession}
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View>

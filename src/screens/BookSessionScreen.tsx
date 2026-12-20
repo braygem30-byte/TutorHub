@@ -11,13 +11,22 @@ import {
 } from 'react-native';
 
 import { useRoute, useNavigation } from '@react-navigation/native';
-import { useBookings } from '../context/BookingContext';
+
+import {
+  useCreateBooking,
+  useBookingsQuery,
+} from '../hooks/useBookings';
+
+import { hasBookingConflict } from '../api/bookingConflict';
+import { scheduleBookingReminder } from '../api/notificationsApi';
+import { saveReminderId } from '../api/reminderStorage';
 
 export default function BookSessionScreen() {
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
 
-  const { addBooking } = useBookings();
+  const createBookingMutation = useCreateBooking();
+  const bookingsQuery = useBookingsQuery();
 
   const {
     subject = '',
@@ -31,7 +40,7 @@ export default function BookSessionScreen() {
   const [studentId, setStudentId] = useState('');
   const [notes, setNotes] = useState('');
 
-  const handleBooking = () => {
+  const handleBooking = async () => {
     if (!studentName.trim() || !studentId.trim()) {
       Alert.alert(
         'Incomplete Form',
@@ -40,62 +49,141 @@ export default function BookSessionScreen() {
       return;
     }
 
-    const newBooking = {
-      id: Date.now().toString(),
-      studentName: studentName.trim(),
-      studentId: studentId.trim(),
-      subject,
-      tutor,
-      date,
-      time,
-      room,
-      notes: notes.trim(),
-      status: 'Pending' as const,
-    };
+    if (bookingsQuery.isLoading) {
+      Alert.alert(
+        'Please Wait',
+        'Loading existing bookings. Try again shortly.'
+      );
+      return;
+    }
 
-    addBooking(newBooking);
+    if (bookingsQuery.isError || !bookingsQuery.data) {
+      Alert.alert(
+        'Unable to Check Schedule',
+        'Could not load existing bookings. Please try again.'
+      );
+      return;
+    }
 
-    Alert.alert(
-      'Booking Submitted!',
-      'Your tutoring session has been added to My Bookings.',
-      [
-        {
-          text: 'View My Bookings',
-          onPress: () => navigation.navigate('My Bookings'),
-        },
-      ]
+    const conflict = hasBookingConflict(
+      { date, time },
+      bookingsQuery.data
     );
 
-    setStudentName('');
-    setStudentId('');
-    setNotes('');
+    if (conflict) {
+      Alert.alert(
+        'Schedule Conflict',
+        'You already have an active tutoring booking that overlaps with this schedule. Please choose another session.'
+      );
+      return;
+    }
+
+    try {
+      const bookingResult =
+        await createBookingMutation.mutateAsync({
+          studentName: studentName.trim(),
+          studentId: studentId.trim(),
+          subject,
+          tutor,
+          date,
+          time,
+          room,
+          notes: notes.trim(),
+          status: 'Pending',
+        });
+
+      let reminderMessage =
+        'Your tutoring session has been saved to Supabase.';
+
+      try {
+        const notificationId =
+          await scheduleBookingReminder(
+            subject,
+            date,
+            time
+          );
+
+        if (notificationId) {
+          await saveReminderId(
+            bookingResult.id,
+            notificationId
+          );
+
+          reminderMessage +=
+            '\n\nA reminder has been scheduled one hour before your session.';
+        } else {
+          reminderMessage +=
+            '\n\nNo reminder was scheduled because the reminder time has already passed.';
+        }
+      } catch {
+        reminderMessage +=
+          '\n\nYour booking was saved, but the reminder could not be scheduled.';
+      }
+
+      Alert.alert(
+        'Booking Submitted!',
+        reminderMessage,
+        [
+          {
+            text: 'View My Bookings',
+            onPress: () =>
+              navigation.navigate('My Bookings'),
+          },
+        ]
+      );
+
+      setStudentName('');
+      setStudentId('');
+      setNotes('');
+    } catch (error) {
+      Alert.alert(
+        'Booking Failed',
+        error instanceof Error
+          ? error.message
+          : 'Something went wrong. Please try again.'
+      );
+    }
   };
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Book a Tutoring Session</Text>
+      <Text style={styles.title}>
+        Book a Tutoring Session
+      </Text>
 
       <Text style={styles.subtitle}>
         Review your selected session and enter your information.
       </Text>
 
       <View style={styles.sessionCard}>
-        <Text style={styles.cardTitle}>Selected Session</Text>
+        <Text style={styles.cardTitle}>
+          Selected Session
+        </Text>
 
         <Text style={styles.infoLabel}>Subject</Text>
-        <Text style={styles.infoValue}>{subject || 'Not selected'}</Text>
+        <Text style={styles.infoValue}>
+          {subject || 'Not selected'}
+        </Text>
 
         <Text style={styles.infoLabel}>Tutor</Text>
-        <Text style={styles.infoValue}>{tutor || 'Not selected'}</Text>
+        <Text style={styles.infoValue}>
+          {tutor || 'Not selected'}
+        </Text>
 
         <Text style={styles.infoLabel}>Date</Text>
-        <Text style={styles.infoValue}>{date || 'Not selected'}</Text>
+        <Text style={styles.infoValue}>
+          {date || 'Not selected'}
+        </Text>
 
         <Text style={styles.infoLabel}>Time</Text>
-        <Text style={styles.infoValue}>{time || 'Not selected'}</Text>
+        <Text style={styles.infoValue}>
+          {time || 'Not selected'}
+        </Text>
 
         <Text style={styles.infoLabel}>Room</Text>
-        <Text style={styles.infoValue}>{room || 'Not selected'}</Text>
+        <Text style={styles.infoValue}>
+          {room || 'Not selected'}
+        </Text>
       </View>
 
       <Text style={styles.label}>Student Name *</Text>
@@ -114,7 +202,10 @@ export default function BookSessionScreen() {
         onChangeText={setStudentId}
       />
 
-      <Text style={styles.label}>Additional Notes (Optional)</Text>
+      <Text style={styles.label}>
+        Additional Notes (Optional)
+      </Text>
+
       <TextInput
         style={[styles.input, styles.notesInput]}
         placeholder="Write your message here..."
@@ -123,8 +214,20 @@ export default function BookSessionScreen() {
         multiline
       />
 
-      <Pressable style={styles.button} onPress={handleBooking}>
-        <Text style={styles.buttonText}>Submit Booking</Text>
+      <Pressable
+        style={[
+          styles.button,
+          createBookingMutation.isPending &&
+            styles.disabledButton,
+        ]}
+        onPress={handleBooking}
+        disabled={createBookingMutation.isPending}
+      >
+        <Text style={styles.buttonText}>
+          {createBookingMutation.isPending
+            ? 'Submitting...'
+            : 'Submit Booking'}
+        </Text>
       </Pressable>
     </ScrollView>
   );
@@ -197,6 +300,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 25,
     marginBottom: 20,
+  },
+  disabledButton: {
+    opacity: 0.6,
   },
   buttonText: {
     color: '#FFFFFF',

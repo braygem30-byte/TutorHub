@@ -8,50 +8,129 @@ import {
   ScrollView,
   Alert,
   TextInput,
+  Image,
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as ImagePicker from 'expo-image-picker';
 
 import { useAuth } from '../context/AuthContext';
 import { signOut } from '../api/authApi';
 
-const PROFILE_KEY = '@tutorhub_profile';
-
 export default function ProfileScreen() {
   const { user } = useAuth();
 
-  const [studentName, setStudentName] = useState(
-    user?.user_metadata?.full_name || 'Braygem Ilagan'
-  );
+  const [studentName, setStudentName] = useState('');
   const [studentId, setStudentId] = useState('');
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [campus] = useState('USTP Villanueva Campus');
   const [isEditing, setIsEditing] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
+    let isActive = true;
+
     const loadProfile = async () => {
+      setIsLoaded(false);
+      setStudentName('');
+      setStudentId('');
+      setPhotoUri(null);
+
+      if (!user?.id) {
+        setIsLoaded(true);
+        return;
+      }
+
+      const profileKey = `@tutorhub_profile_${user.id}`;
+
       try {
-        const savedProfile = await AsyncStorage.getItem(PROFILE_KEY);
+        const savedProfile = await AsyncStorage.getItem(profileKey);
+
+        if (!isActive) return;
 
         if (savedProfile) {
           const profile = JSON.parse(savedProfile);
+
           setStudentName(
             profile.studentName ||
-            user?.user_metadata?.full_name ||
-            'Braygem Ilagan'
+            user.user_metadata?.full_name ||
+            ''
           );
+
           setStudentId(profile.studentId || '');
+          setPhotoUri(profile.photoUri || null);
+        } else {
+          setStudentName(user.user_metadata?.full_name || '');
+          setStudentId('');
         }
       } catch (error) {
         console.error('Error loading profile:', error);
       } finally {
-        setIsLoaded(true);
+        if (isActive) {
+          setIsLoaded(true);
+        }
       }
     };
 
     loadProfile();
-  }, [user]);
+
+    return () => {
+      isActive = false;
+    };
+  }, [user?.id, user?.user_metadata?.full_name]);
+
+  const handleChoosePhoto = async () => {
+    if (!user?.id) {
+      Alert.alert('Error', 'No logged-in account found.');
+      return;
+    }
+
+    try {
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permission.granted) {
+        Alert.alert(
+          'Permission Required',
+          'Please allow TutorHub to access your photo library.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.7,
+      });
+
+      if (result.canceled || !result.assets[0]) {
+        return;
+      }
+
+      const selectedPhoto = result.assets[0].uri;
+      const profileKey = `@tutorhub_profile_${user.id}`;
+
+      const profile = {
+        studentName,
+        studentId,
+        photoUri: selectedPhoto,
+      };
+
+      await AsyncStorage.setItem(
+        profileKey,
+        JSON.stringify(profile)
+      );
+
+      setPhotoUri(selectedPhoto);
+
+      Alert.alert('Success', 'Your profile photo has been updated.');
+    } catch (error) {
+      Alert.alert('Error', 'Unable to select your profile photo.');
+      console.error('Photo selection error:', error);
+    }
+  };
 
   const handleSaveProfile = async () => {
     if (!studentName.trim() || !studentId.trim()) {
@@ -62,14 +141,22 @@ export default function ProfileScreen() {
       return;
     }
 
+    if (!user?.id) {
+      Alert.alert('Error', 'No logged-in account found.');
+      return;
+    }
+
     try {
       const profile = {
         studentName: studentName.trim(),
         studentId: studentId.trim(),
+        photoUri,
       };
 
+      const profileKey = `@tutorhub_profile_${user.id}`;
+
       await AsyncStorage.setItem(
-        PROFILE_KEY,
+        profileKey,
         JSON.stringify(profile)
       );
 
@@ -131,11 +218,41 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.profileCard}>
-        <View style={styles.avatar}>
-          <Ionicons name="person" size={45} color="#2457C5" />
-        </View>
+        <Pressable
+          style={styles.avatar}
+          onPress={handleChoosePhoto}
+        >
+          {photoUri ? (
+            <Image
+              source={{ uri: photoUri }}
+              style={styles.avatarImage}
+            />
+          ) : (
+            <Ionicons
+              name="person"
+              size={45}
+              color="#2457C5"
+            />
+          )}
+        </Pressable>
 
-        <Text style={styles.name}>{studentName}</Text>
+        <Pressable
+          style={styles.photoButton}
+          onPress={handleChoosePhoto}
+        >
+          <Ionicons
+            name="camera-outline"
+            size={16}
+            color="#2457C5"
+          />
+          <Text style={styles.photoButtonText}>
+            Change Profile Photo
+          </Text>
+        </Pressable>
+
+        <Text style={styles.name}>
+          {studentName || 'Student'}
+        </Text>
         <Text style={styles.role}>Student Account</Text>
         <Text style={styles.campus}>{campus}</Text>
       </View>
@@ -166,15 +283,25 @@ export default function ProfileScreen() {
         ) : (
           <>
             <View style={styles.infoRow}>
-              <Ionicons name="person-outline" size={20} color="#2457C5" />
+              <Ionicons
+                name="person-outline"
+                size={20}
+                color="#2457C5"
+              />
               <View style={styles.infoText}>
                 <Text style={styles.label}>Full Name</Text>
-                <Text style={styles.value}>{studentName}</Text>
+                <Text style={styles.value}>
+                  {studentName || 'Not provided'}
+                </Text>
               </View>
             </View>
 
             <View style={styles.infoRow}>
-              <Ionicons name="mail-outline" size={20} color="#2457C5" />
+              <Ionicons
+                name="mail-outline"
+                size={20}
+                color="#2457C5"
+              />
               <View style={styles.infoText}>
                 <Text style={styles.label}>Email Address</Text>
                 <Text style={styles.value}>
@@ -184,7 +311,11 @@ export default function ProfileScreen() {
             </View>
 
             <View style={styles.infoRow}>
-              <Ionicons name="id-card-outline" size={20} color="#2457C5" />
+              <Ionicons
+                name="id-card-outline"
+                size={20}
+                color="#2457C5"
+              />
               <View style={styles.infoText}>
                 <Text style={styles.label}>Student ID</Text>
                 <Text style={styles.value}>
@@ -194,7 +325,11 @@ export default function ProfileScreen() {
             </View>
 
             <View style={styles.infoRow}>
-              <Ionicons name="school-outline" size={20} color="#2457C5" />
+              <Ionicons
+                name="school-outline"
+                size={20}
+                color="#2457C5"
+              />
               <View style={styles.infoText}>
                 <Text style={styles.label}>Campus</Text>
                 <Text style={styles.value}>{campus}</Text>
@@ -202,7 +337,11 @@ export default function ProfileScreen() {
             </View>
 
             <View style={styles.infoRow}>
-              <Ionicons name="person-circle-outline" size={20} color="#2457C5" />
+              <Ionicons
+                name="person-circle-outline"
+                size={20}
+                color="#2457C5"
+              />
               <View style={styles.infoText}>
                 <Text style={styles.label}>Account Type</Text>
                 <Text style={styles.value}>Student</Text>
@@ -218,15 +357,23 @@ export default function ProfileScreen() {
             style={styles.editButton}
             onPress={handleSaveProfile}
           >
-            <Ionicons name="save-outline" size={20} color="#FFFFFF" />
-            <Text style={styles.editButtonText}>Save Profile</Text>
+            <Ionicons
+              name="save-outline"
+              size={20}
+              color="#FFFFFF"
+            />
+            <Text style={styles.editButtonText}>
+              Save Profile
+            </Text>
           </Pressable>
 
           <Pressable
             style={styles.cancelEditButton}
             onPress={() => setIsEditing(false)}
           >
-            <Text style={styles.cancelEditText}>Cancel Editing</Text>
+            <Text style={styles.cancelEditText}>
+              Cancel Editing
+            </Text>
           </Pressable>
         </>
       ) : (
@@ -234,8 +381,14 @@ export default function ProfileScreen() {
           style={styles.editButton}
           onPress={() => setIsEditing(true)}
         >
-          <Ionicons name="create-outline" size={20} color="#FFFFFF" />
-          <Text style={styles.editButtonText}>Edit Profile</Text>
+          <Ionicons
+            name="create-outline"
+            size={20}
+            color="#FFFFFF"
+          />
+          <Text style={styles.editButtonText}>
+            Edit Profile
+          </Text>
         </Pressable>
       )}
 
@@ -243,11 +396,17 @@ export default function ProfileScreen() {
         style={styles.logoutButton}
         onPress={handleLogout}
       >
-        <Ionicons name="log-out-outline" size={20} color="#DC2626" />
+        <Ionicons
+          name="log-out-outline"
+          size={20}
+          color="#DC2626"
+        />
         <Text style={styles.logoutText}>Logout</Text>
       </Pressable>
 
-      <Text style={styles.version}>TutorHub Version 1.0.0</Text>
+      <Text style={styles.version}>
+        TutorHub Version 1.0.0
+      </Text>
     </ScrollView>
   );
 }
@@ -287,13 +446,31 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   avatar: {
-    width: 85,
-    height: 85,
-    borderRadius: 45,
+    width: 100,
+    height: 100,
+    borderRadius: 50,
     backgroundColor: '#E8EEFF',
     justifyContent: 'center',
     alignItems: 'center',
+    marginBottom: 10,
+    overflow: 'hidden',
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 50,
+  },
+  photoButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
     marginBottom: 12,
+    padding: 8,
+  },
+  photoButtonText: {
+    color: '#2457C5',
+    fontSize: 13,
+    fontWeight: '600',
+    marginLeft: 5,
   },
   name: {
     fontSize: 21,
