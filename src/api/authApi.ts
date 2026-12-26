@@ -1,8 +1,11 @@
+
 import { supabase } from '../lib/supabase';
 
 export async function signUp(email: string, password: string) {
+  const cleanEmail = email.trim().toLowerCase();
+
   const { data, error } = await supabase.auth.signUp({
-    email,
+    email: cleanEmail,
     password,
   });
 
@@ -14,8 +17,10 @@ export async function signUp(email: string, password: string) {
 }
 
 export async function signIn(email: string, password: string) {
+  const cleanEmail = email.trim().toLowerCase();
+
   const { data, error } = await supabase.auth.signInWithPassword({
-    email,
+    email: cleanEmail,
     password,
   });
 
